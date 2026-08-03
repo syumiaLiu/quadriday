@@ -220,6 +220,7 @@ struct PendingTodoRow: View {
 
 struct TodoDetailPanel: View {
     @EnvironmentObject private var model: AppModel
+    @State private var sourceOpenFailed = false
     let todo: TodoRecord?
     var minimal = false
 
@@ -271,16 +272,15 @@ struct TodoDetailPanel: View {
                         }
 
                         DetailBlock(title: L10n.text("detail.source"), symbol: "link") {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(todo.sourceKey.namespace)
-                                if let reportID = todo.sourceReportID {
-                                    Text(reportID)
-                                        .font(.caption.monospaced())
-                                        .foregroundStyle(.secondary)
-                                }
-                                if let sourceURL = todo.sourceURL {
-                                    Button(L10n.text("detail.open_source")) {
-                                        NSWorkspace.shared.open(sourceURL)
+                            if let sourceURL = model.snapshot.resolvedSourceURL(for: todo) {
+                                sourceLink(todo: todo, url: sourceURL)
+                            } else {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(todo.sourceKey.namespace)
+                                    if let reportID = todo.sourceReportID {
+                                        Text(reportID)
+                                            .font(.caption.monospaced())
+                                            .foregroundStyle(.secondary)
                                     }
                                 }
                             }
@@ -324,6 +324,84 @@ struct TodoDetailPanel: View {
                 )
             }
         }
+        .alert(
+            L10n.text("detail.source_open_failed.title"),
+            isPresented: $sourceOpenFailed
+        ) {
+            Button(L10n.text("common.ok"), role: .cancel) {}
+        } message: {
+            Text(L10n.text("detail.source_open_failed.message"))
+        }
+    }
+
+    private func sourceLink(todo: TodoRecord, url: URL) -> some View {
+        let isObsidian = url.scheme?.lowercased() == "obsidian"
+        let vault = isObsidian ? obsidianVault(from: url) : nil
+        let title = todo.sourceReportID?.nonEmpty
+            ?? (isObsidian ? L10n.text("detail.obsidian_note") : L10n.text("detail.original_source"))
+        let subtitle = vault.map { "Obsidian · \($0)" } ?? todo.sourceKey.namespace
+        let actionLabel = isObsidian
+            ? L10n.text("detail.open_in_obsidian")
+            : L10n.text("detail.open_source")
+
+        return Button {
+            if !NSWorkspace.shared.open(url) {
+                sourceOpenFailed = true
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: isObsidian ? "note.text" : "link")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 22)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 8)
+
+                Image(systemName: "arrow.up.forward.app")
+                    .foregroundStyle(.secondary)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 9))
+            .overlay {
+                RoundedRectangle(cornerRadius: 9)
+                    .stroke(Color.accentColor.opacity(0.14), lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .help(actionLabel)
+        .accessibilityLabel(actionLabel)
+        .accessibilityHint(L10n.text("detail.source_link.hint"))
+        .accessibilityAddTraits(.isLink)
+        .accessibilityIdentifier("todo-source-link")
+        .contextMenu {
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(url.absoluteString, forType: .string)
+            } label: {
+                Label(L10n.text("detail.copy_source_link"), systemImage: "doc.on.doc")
+            }
+        }
+    }
+
+    private func obsidianVault(from url: URL) -> String? {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?
+            .first(where: { $0.name == "vault" })?
+            .value?
+            .nonEmpty
     }
 
     private func importanceBinding(for todo: TodoRecord) -> Binding<Bool> {
@@ -348,6 +426,13 @@ struct TodoDetailPanel: View {
                 )
             }
         )
+    }
+}
+
+private extension String {
+    var nonEmpty: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
 

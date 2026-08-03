@@ -35,6 +35,7 @@
 "common.restore" = "恢复";
 "common.archive" = "归档";
 "common.drop_here" = "拖到这里";
+"common.ok" = "好";
 
 "quadrant.importantUrgent.title" = "立即做";
 "quadrant.importantUrgent.definition" = "重要且紧急";
@@ -116,6 +117,18 @@
 "detail.excerpt" = "日报原文";
 "detail.source" = "来源";
 "detail.open_source" = "打开原始内容";
+"detail.open_in_obsidian" = "在 Obsidian 中打开";
+"detail.obsidian_note" = "Obsidian 笔记";
+"detail.original_source" = "原始来源";
+"detail.copy_source_link" = "复制来源链接";
+"detail.source_link.hint" = "在来源应用中打开这条 Todo 的原始内容。";
+"detail.source_open_failed.title" = "无法打开来源";
+"detail.source_open_failed.message" = "请确认来源应用已安装，并且链接仍然有效。";
+"detail.sidebar.title" = "Todo 详情";
+"detail.sidebar.show.help" = "显示所选 Todo 的详情";
+"detail.sidebar.hide.help" = "收起 Todo 详情侧栏";
+"detail.sidebar.state.shown" = "已展开";
+"detail.sidebar.state.hidden" = "已收起";
 "detail.restore_suggestion" = "恢复模型建议象限";
 "detail.empty.title" = "选择一个 Todo";
 "detail.empty.description" = "查看分类依据、日报原文并调整象限。";

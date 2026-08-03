@@ -3,6 +3,7 @@ import SwiftUI
 
 struct FocusLayoutView: View {
     @EnvironmentObject private var model: AppModel
+    let showsDetail: Bool
 
     var body: some View {
         GeometryReader { geometry in
@@ -46,9 +47,11 @@ struct FocusLayoutView: View {
                     )
                 )
 
-                TodoDetailPanel(todo: model.selectedTodo, minimal: true)
-                    .frame(minWidth: 270, idealWidth: 310, maxWidth: 350)
-                    .frame(height: geometry.size.height)
+                if showsDetail {
+                    TodoDetailPanel(todo: model.selectedTodo, minimal: true)
+                        .frame(minWidth: 270, idealWidth: 310, maxWidth: 350)
+                        .frame(height: geometry.size.height)
+                }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
         }

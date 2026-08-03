@@ -35,6 +35,7 @@
 "common.restore" = "Restore";
 "common.archive" = "Archive";
 "common.drop_here" = "Drop Here";
+"common.ok" = "OK";
 
 "quadrant.importantUrgent.title" = "Do Now";
 "quadrant.importantUrgent.definition" = "Important & Urgent";
@@ -116,6 +117,18 @@
 "detail.excerpt" = "Daily Report Excerpt";
 "detail.source" = "Source";
 "detail.open_source" = "Open Original";
+"detail.open_in_obsidian" = "Open in Obsidian";
+"detail.obsidian_note" = "Obsidian note";
+"detail.original_source" = "Original source";
+"detail.copy_source_link" = "Copy Source Link";
+"detail.source_link.hint" = "Opens the original Todo in its source app.";
+"detail.source_open_failed.title" = "Unable to Open Source";
+"detail.source_open_failed.message" = "Make sure the source app is installed and the link is still valid.";
+"detail.sidebar.title" = "Todo Details";
+"detail.sidebar.show.help" = "Show the selected Todo's details";
+"detail.sidebar.hide.help" = "Hide the Todo details sidebar";
+"detail.sidebar.state.shown" = "Shown";
+"detail.sidebar.state.hidden" = "Hidden";
 "detail.restore_suggestion" = "Restore Suggested Quadrant";
 "detail.empty.title" = "Select a Todo";
 "detail.empty.description" = "Review its classification, source excerpt, and quadrant.";

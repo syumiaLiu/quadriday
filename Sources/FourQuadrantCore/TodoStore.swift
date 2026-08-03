@@ -168,6 +168,7 @@ public enum TodoStoreError: LocalizedError {
     case duplicateSourceID(String)
     case invalidConfidence(Double)
     case batchIDCollision(String)
+    case reportSourceConflict(String)
     case missingTodo(UUID)
 
     public var errorDescription: String? {
@@ -196,6 +197,11 @@ public enum TodoStoreError: LocalizedError {
             return CoreLanguage.text(
                 zhHans: "batchId \(batchID) 已导入，但文件内容不同",
                 en: "batchId \(batchID) was already imported with different content"
+            )
+        case .reportSourceConflict(let reportID):
+            return CoreLanguage.text(
+                zhHans: "来源报告 \(reportID) 在同一生成时间包含不同链接",
+                en: "Source report \(reportID) has conflicting links at the same generated time"
             )
         case .missingTodo(let id):
             return CoreLanguage.text(
@@ -308,6 +314,39 @@ public actor TodoStore {
         var updatedCount = 0
         var pendingCount = 0
 
+        if let sourceURL = batch.sourceURL,
+           let reportID = batch.sourceReportID?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !reportID.isEmpty {
+            let reportKey = ReportSourceKey(
+                namespace: batch.sourceNamespace,
+                reportID: reportID
+            )
+            var reportSources = draft.reportSources
+            if let index = reportSources.firstIndex(where: { $0.key == reportKey }) {
+                if batch.generatedAt == reportSources[index].sourceGeneratedAt,
+                   sourceURL.absoluteString != reportSources[index].sourceURL.absoluteString {
+                    throw TodoStoreError.reportSourceConflict(reportID)
+                }
+                if batch.generatedAt > reportSources[index].sourceGeneratedAt {
+                    reportSources[index].sourceURL = sourceURL
+                    reportSources[index].sourceGeneratedAt = batch.generatedAt
+                    reportSources[index].lastSeenBatchID = batch.batchID
+                } else if batch.generatedAt == reportSources[index].sourceGeneratedAt {
+                    reportSources[index].lastSeenBatchID = batch.batchID
+                }
+            } else {
+                reportSources.append(
+                    ReportSourceRecord(
+                        key: reportKey,
+                        sourceURL: sourceURL,
+                        sourceGeneratedAt: batch.generatedAt,
+                        lastSeenBatchID: batch.batchID
+                    )
+                )
+            }
+            draft.reportSources = reportSources
+        }
+
         for item in batch.items {
             let key = SourceKey(namespace: batch.sourceNamespace, sourceID: item.sourceID)
             let suggestedQuadrant = Quadrant(important: item.important, urgent: item.urgent)
@@ -316,6 +355,10 @@ public actor TodoStore {
                 var existing = draft.todos[index]
 
                 if batch.generatedAt >= existing.sourceGeneratedAt {
+                    let previousReportID = existing.sourceReportID?
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    let incomingReportID = batch.sourceReportID?
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
                     existing.sourceTitle = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
                     existing.sourceNotes = item.notes
                     existing.sourceDueAt = item.dueAt
@@ -323,7 +366,16 @@ public actor TodoStore {
                     existing.confidence = item.confidence
                     existing.reason = item.reason
                     existing.sourceExcerpt = item.sourceExcerpt
-                    existing.sourceURL = item.sourceURL
+                    switch item.sourceURLUpdate {
+                    case .value(let sourceURL):
+                        existing.sourceURL = sourceURL
+                    case .clear:
+                        existing.sourceURL = nil
+                    case .absent:
+                        if previousReportID != incomingReportID {
+                            existing.sourceURL = nil
+                        }
+                    }
                     existing.sourceReportID = batch.sourceReportID
                     existing.sourceGeneratedAt = batch.generatedAt
                     existing.lastSeenBatchID = batch.batchID
@@ -502,6 +554,15 @@ public actor TodoStore {
         guard !batch.batchID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw TodoStoreError.invalidField("batchId")
         }
+        if let sourceURL = batch.sourceURL {
+            guard let reportID = batch.sourceReportID?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !reportID.isEmpty else {
+                throw TodoStoreError.invalidField("sourceReportId")
+            }
+            guard Self.isSupportedSourceURL(sourceURL) else {
+                throw TodoStoreError.invalidField("sourceUrl")
+            }
+        }
 
         var seenSourceIDs = Set<String>()
         for item in batch.items {
@@ -515,6 +576,9 @@ public actor TodoStore {
             guard (0...1).contains(item.confidence) else {
                 throw TodoStoreError.invalidConfidence(item.confidence)
             }
+            if let sourceURL = item.sourceURL, !Self.isSupportedSourceURL(sourceURL) {
+                throw TodoStoreError.invalidField("sourceUrl")
+            }
             guard seenSourceIDs.insert(sourceID).inserted else {
                 throw TodoStoreError.duplicateSourceID(sourceID)
             }
@@ -527,6 +591,13 @@ public actor TodoStore {
             origin: .automatic,
             changedAt: now
         )
+    }
+
+    private static func isSupportedSourceURL(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased() else {
+            return false
+        }
+        return ["http", "https", "obsidian"].contains(scheme)
     }
 
     private func persist(_ snapshot: StoreSnapshot) throws {

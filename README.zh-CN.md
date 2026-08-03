@@ -89,6 +89,7 @@ QUADRIDAY_HOME=/absolute/path/to/test-data ./Scripts/run.sh
   "sourceNamespace": "daily-report",
   "batchId": "daily-2026-08-03-run-01",
   "sourceReportId": "daily-summary-2026-08-03",
+  "sourceUrl": "obsidian://open?vault=mdGit&file=personal_todo%2Fdayily_summary%2F2026-08%2F2026-08-03-daily-summary.md%23%E5%BE%85%E5%8A%9E%E8%BF%BD%E8%B8%AA",
   "generatedAt": "2026-08-03T18:30:00+08:00",
   "items": [
     {
@@ -113,6 +114,7 @@ QUADRIDAY_HOME=/absolute/path/to/test-data ./Scripts/run.sh
 | 批次 | `sourceNamespace` | 是 | 生成系统的稳定标识 |
 | 批次 | `batchId` | 是 | 本次生成批次的稳定标识 |
 | 批次 | `sourceReportId` | 否 | 来源日报 ID |
+| 批次 | `sourceUrl` | 否 | 整份来源报告的默认链接；填写时必须同时提供 `sourceReportId` |
 | 批次 | `generatedAt` | 是 | ISO 8601 时间 |
 | 任务 | `externalId` | 是 | 来源命名空间内稳定的 Todo ID |
 | 任务 | `title` | 是 | 非空标题 |
@@ -121,7 +123,23 @@ QUADRIDAY_HOME=/absolute/path/to/test-data ./Scripts/run.sh
 | 任务 | `important`、`urgent` | 是 | 共同决定建议象限 |
 | 任务 | `confidence` | 是 | `0` 到 `1`；低于 `0.75` 时进入待确认区 |
 | 任务 | `reason`、`sourceExcerpt` | 否 | 人工确认时展示的依据 |
-| 任务 | `sourceUrl` | 否 | 使用默认浏览器打开的原始来源 |
+| 任务 | `sourceUrl` | 否 | 单个 Todo 的来源链接；优先于批次默认链接；省略时保留同报告旧值，设为 `null` 时清除覆盖 |
+
+### Obsidian 深链
+
+v1 协议的批次级和任务级 `sourceUrl` 都可以使用 Obsidian URI，`schemaVersion` 仍保持为 `1`。同一份报告的 Todo 建议只在批次级填写一次；某个 Todo 需要链接到单独标题或块时，再使用任务级字段覆盖。请使用 [Obsidian URI 官方格式](https://help.obsidian.md/Extending%2BObsidian/Obsidian%2BURI)：
+
+```text
+obsidian://open?vault=<vault>&file=<vault-relative-note%23heading>
+```
+
+`file` 查询参数是相对于 Vault 的笔记路径，末尾可以带 `#heading` 或 `#^block`。必须对完整的 `file` 值进行百分号编码，包括路径分隔符、片段标记、块标记和 Unicode 字符（例如 `/` 编码为 `%2F`、`#` 编码为 `%23`、`^` 编码为 `%5E`）。当 Vault 为 `mdGit`、来源值为 `personal_todo/dayily_summary/2026-08/2026-08-03-daily-summary.md#待办追踪` 时，应写为：
+
+```text
+obsidian://open?vault=mdGit&file=personal_todo%2Fdayily_summary%2F2026-08%2F2026-08-03-daily-summary.md%23%E5%BE%85%E5%8A%9E%E8%BF%BD%E8%B8%AA
+```
+
+需要先安装并至少启动一次 Obsidian，让 macOS 注册 `obsidian` URL Scheme。完整 v1 数据见 [Samples/obsidian.todo.json](Samples/obsidian.todo.json)。
 
 身份和更新规则：
 
@@ -129,9 +147,12 @@ QUADRIDAY_HOME=/absolute/path/to/test-data ./Scripts/run.sh
 - `sourceNamespace + batchId` 是批次唯一键。
 - 同一批次、相同字节重复投递会被安全忽略。
 - 同一批次 ID 如果内容不同，文件会移入 `Failed`。
+- 同一来源报告的后续导入漏写任务级链接时，会保留已有链接；切换到新报告时使用新报告的批次链接。
+- 两个批次在同一 `generatedAt` 为同一报告提供不同链接时会拒绝导入，避免由文件顺序决定结果。
+- App 不会把某个 Todo 的专属链接猜成整份报告的链接；旧数据应通过新的批次级 `sourceUrl` 显式回填。
 - 新日报可以更新来源事实，但不能覆盖用户象限、确认结果、完成状态或归档状态。
 
-完整示例见 [Samples/sample.todo.json](Samples/sample.todo.json)。
+通用完整示例见 [Samples/sample.todo.json](Samples/sample.todo.json)。
 
 ## 数据与隐私
 
@@ -145,7 +166,7 @@ QUADRIDAY_HOME=/absolute/path/to/test-data ./Scripts/run.sh
   Failed/
 ```
 
-当前版本没有账号系统、遥测或后台网络服务。Todo、日报原文和已处理的来源文件均以本地明文保存；SHA-256 只用于导入幂等校验，不是加密。点击 `sourceUrl` 时，链接会交给系统默认浏览器。
+当前版本没有账号系统、遥测或后台网络服务。Todo、日报原文和已处理的来源文件均以本地明文保存；SHA-256 只用于导入幂等校验，不是加密。点击 `sourceUrl` 时，链接会交给系统注册的对应应用，例如 HTTP(S) 链接使用默认浏览器，`obsidian://` 链接使用 Obsidian。
 
 从旧版 FourQuadrantPrototype 升级时，每日四象会校验并复制旧数据到新目录，同时保留旧目录作为备份。兼容期内仍支持 `FOURQ_PROTOTYPE_HOME`；新集成请使用 `QUADRIDAY_HOME`。
 

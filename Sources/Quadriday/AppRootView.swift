@@ -34,6 +34,7 @@ struct AppRootView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("display.mode") private var displayModeRawValue = DisplayMode.matrix.rawValue
+    @SceneStorage("detail.sidebar.isPresented") private var isDetailSidebarPresented = true
     @State private var isQuickAddPresented = false
 
     private var displayMode: DisplayMode {
@@ -45,11 +46,11 @@ struct AppRootView: View {
         Group {
             switch displayMode {
             case .matrix:
-                MatrixLayoutView()
+                MatrixLayoutView(showsDetail: isDetailSidebarPresented)
             case .focus:
-                FocusLayoutView()
+                FocusLayoutView(showsDetail: isDetailSidebarPresented)
             case .review:
-                ReviewLayoutView()
+                ReviewLayoutView(showsDetail: isDetailSidebarPresented)
             }
         }
         .frame(
@@ -81,6 +82,31 @@ struct AppRootView: View {
             }
 
             ToolbarItemGroup(placement: .primaryAction) {
+                Toggle(isOn: $isDetailSidebarPresented) {
+                    Label(
+                        L10n.text("detail.sidebar.title"),
+                        systemImage: "sidebar.trailing"
+                    )
+                }
+                .toggleStyle(.button)
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .help(
+                    L10n.text(
+                        isDetailSidebarPresented
+                            ? "detail.sidebar.hide.help"
+                            : "detail.sidebar.show.help"
+                    )
+                )
+                .accessibilityLabel(L10n.text("detail.sidebar.title"))
+                .accessibilityValue(
+                    L10n.text(
+                        isDetailSidebarPresented
+                            ? "detail.sidebar.state.shown"
+                            : "detail.sidebar.state.hidden"
+                    )
+                )
+                .accessibilityIdentifier("detail-sidebar-toggle")
+
                 Label(model.syncMessage, systemImage: model.isScanning ? "arrow.triangle.2.circlepath" : "checkmark.circle")
                     .foregroundStyle(.secondary)
                     .labelStyle(.titleAndIcon)
