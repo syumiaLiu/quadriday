@@ -89,6 +89,7 @@ The helper copies through a temporary file and atomically renames it into the In
   "sourceNamespace": "daily-report",
   "batchId": "daily-2026-08-03-run-01",
   "sourceReportId": "daily-summary-2026-08-03",
+  "sourceUrl": "obsidian://open?vault=mdGit&file=personal_todo%2Fdayily_summary%2F2026-08%2F2026-08-03-daily-summary.md%23%E5%BE%85%E5%8A%9E%E8%BF%BD%E8%B8%AA",
   "generatedAt": "2026-08-03T18:30:00+08:00",
   "items": [
     {
@@ -113,6 +114,7 @@ The helper copies through a temporary file and atomically renames it into the In
 | Batch | `sourceNamespace` | Yes | Stable identifier for the producing system |
 | Batch | `batchId` | Yes | Stable identity for this generated batch |
 | Batch | `sourceReportId` | No | ID of the originating report |
+| Batch | `sourceUrl` | No | Default link for the source report; requires `sourceReportId` when present |
 | Batch | `generatedAt` | Yes | ISO 8601 timestamp |
 | Item | `externalId` | Yes | Stable Todo identity inside the namespace |
 | Item | `title` | Yes | Non-empty Todo title |
@@ -121,7 +123,23 @@ The helper copies through a temporary file and atomically renames it into the In
 | Item | `important`, `urgent` | Yes | Determine the suggested quadrant |
 | Item | `confidence` | Yes | Number from `0` through `1`; values below `0.75` require review |
 | Item | `reason`, `sourceExcerpt` | No | Evidence shown during review |
-| Item | `sourceUrl` | No | Original source opened in the default browser |
+| Item | `sourceUrl` | No | Per-Todo source link; overrides the batch default; omission preserves a same-report value and `null` clears it |
+
+### Obsidian deep links
+
+Both batch-level and item-level `sourceUrl` fields accept Obsidian URIs in schema v1. Prefer one batch-level link for Todos from the same report; use an item-level value only when a Todo needs a more specific heading or block link. Use the [official Obsidian URI](https://help.obsidian.md/Extending%2BObsidian/Obsidian%2BURI) format:
+
+```text
+obsidian://open?vault=<vault>&file=<vault-relative-note%23heading>
+```
+
+The `file` query parameter is a vault-relative note path and may end with either `#heading` or `#^block`. Percent-encode the entire `file` value, including path separators, the fragment marker, block marker, and Unicode characters (for example, `/` becomes `%2F`, `#` becomes `%23`, and `^` becomes `%5E`). For vault `mdGit` and source value `personal_todo/dayily_summary/2026-08/2026-08-03-daily-summary.md#待办追踪`, use:
+
+```text
+obsidian://open?vault=mdGit&file=personal_todo%2Fdayily_summary%2F2026-08%2F2026-08-03-daily-summary.md%23%E5%BE%85%E5%8A%9E%E8%BF%BD%E8%B8%AA
+```
+
+Obsidian must be installed and launched at least once so macOS can register the `obsidian` URL scheme. See [Samples/obsidian.todo.json](Samples/obsidian.todo.json) for a complete v1 payload.
 
 Identity and update rules:
 
@@ -129,9 +147,12 @@ Identity and update rules:
 - `sourceNamespace + batchId` identifies a batch.
 - Re-delivering the same batch with identical bytes is ignored safely.
 - Reusing a batch ID with different content moves the file to `Failed`.
+- A newer import from the same report that omits an item link preserves the existing link; moving to a new report uses that report's batch link.
+- Two batches that provide different links for the same report at the same `generatedAt` are rejected, avoiding file-order-dependent results.
+- The app never guesses that one Todo's specific link belongs to the whole report; backfill legacy data with a new batch-level `sourceUrl`.
 - New imports may update source-owned facts, but never overwrite the user's quadrant, review decision, completion state, or archive state.
 
-See [Samples/sample.todo.json](Samples/sample.todo.json) for a complete example.
+See [Samples/sample.todo.json](Samples/sample.todo.json) for a general complete example.
 
 ## Data and privacy
 
@@ -145,7 +166,7 @@ By default, data is stored locally in:
   Failed/
 ```
 
-The current build has no account system, telemetry, or background network service. Todos, report excerpts, and processed source files are stored as plaintext local files. SHA-256 hashes are used for import idempotency, not encryption. Opening a `sourceUrl` hands that URL to the system default browser.
+The current build has no account system, telemetry, or background network service. Todos, report excerpts, and processed source files are stored as plaintext local files. SHA-256 hashes are used for import idempotency, not encryption. Opening a `sourceUrl` hands that URL to the corresponding system-registered app, such as the default browser for HTTP(S) links or Obsidian for `obsidian://` links.
 
 When upgrading from the previous FourQuadrantPrototype build, Quadriday verifies and copies the legacy store into the new directory, then retains the old directory as a backup. `FOURQ_PROTOTYPE_HOME` remains accepted for one compatibility cycle; new integrations should use `QUADRIDAY_HOME`.
 

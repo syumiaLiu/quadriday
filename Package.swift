@@ -28,6 +28,10 @@ let package = Package(
             resources: [
                 .process("Resources")
             ]
+        ),
+        .testTarget(
+            name: "FourQuadrantCoreTests",
+            dependencies: ["FourQuadrantCore"]
         )
     ]
 )

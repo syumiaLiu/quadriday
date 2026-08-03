@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ReviewLayoutView: View {
     @EnvironmentObject private var model: AppModel
+    let showsDetail: Bool
 
     var body: some View {
         HSplitView {
@@ -12,8 +13,10 @@ struct ReviewLayoutView: View {
             board
                 .frame(minWidth: 520)
 
-            TodoDetailPanel(todo: model.selectedTodo, minimal: true)
-                .frame(minWidth: 250, idealWidth: 290, maxWidth: 340)
+            if showsDetail {
+                TodoDetailPanel(todo: model.selectedTodo, minimal: true)
+                    .frame(minWidth: 250, idealWidth: 290, maxWidth: 340)
+            }
         }
         .background(QuadridayTheme.background)
     }

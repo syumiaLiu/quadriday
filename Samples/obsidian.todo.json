@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "sourceNamespace": "obsidian-daily-summary",
+  "batchId": "obsidian-2026-08-03-sample-v1",
+  "sourceReportId": "2026-08-03-daily-summary",
+  "sourceUrl": "obsidian://open?vault=mdGit&file=personal_todo%2Fdayily_summary%2F2026-08%2F2026-08-03-daily-summary.md%23%E5%BE%85%E5%8A%9E%E8%BF%BD%E8%B8%AA",
+  "generatedAt": "2026-08-03T18:30:00+08:00",
+  "items": [
+    {
+      "externalId": "obsidian-daily-summary-follow-up",
+      "title": "跟进日报中的待办追踪",
+      "notes": "点击原始来源可在 Obsidian 中打开对应标题。",
+      "important": true,
+      "urgent": false,
+      "confidence": 0.95,
+      "reason": "来自 Obsidian 日报中的待办追踪章节",
+      "sourceExcerpt": "待办追踪"
+    }
+  ]
+}

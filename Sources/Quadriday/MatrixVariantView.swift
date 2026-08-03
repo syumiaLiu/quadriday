@@ -31,52 +31,72 @@ private enum MatrixSection: String, CaseIterable, Identifiable {
 struct MatrixLayoutView: View {
     @EnvironmentObject private var model: AppModel
     @State private var section = MatrixSection.board
+    let showsDetail: Bool
 
     var body: some View {
-        NavigationSplitView {
-            List(selection: $section) {
-                Section(L10n.text("matrix.sidebar.workspace")) {
-                    ForEach(MatrixSection.allCases) { item in
-                        Label(item.title, systemImage: item.symbol)
-                            .badge(badgeCount(for: item))
-                            .tag(item)
-                    }
+        Group {
+            if showsDetail {
+                NavigationSplitView {
+                    sidebar
+                } content: {
+                    sectionContent
+                } detail: {
+                    TodoDetailPanel(todo: model.selectedTodo)
+                        .navigationSplitViewColumnWidth(min: 260, ideal: 320, max: 390)
                 }
-
-                Section(L10n.text("matrix.sidebar.today")) {
-                    ForEach(Quadrant.allCases) { quadrant in
-                        HStack {
-                            Circle()
-                                .fill(quadrant.tint)
-                                .frame(width: 8, height: 8)
-                            Text(quadrant.title)
-                            Spacer()
-                            Text("\(model.todos(in: quadrant).count)")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+            } else {
+                NavigationSplitView {
+                    sidebar
+                } detail: {
+                    sectionContent
                 }
             }
-            .navigationTitle(L10n.text("matrix.navigation.title"))
-            .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 250)
-        } content: {
-            Group {
-                switch section {
-                case .board:
-                    MatrixBoardContent()
-                case .review:
-                    ReviewInboxContent()
-                case .completed:
-                    CompletedContent()
-                case .imports:
-                    ImportHistoryContent()
-                }
-            }
-            .navigationSplitViewColumnWidth(min: 580, ideal: 760)
-        } detail: {
-            TodoDetailPanel(todo: model.selectedTodo)
-                .navigationSplitViewColumnWidth(min: 260, ideal: 320, max: 390)
         }
+    }
+
+    private var sidebar: some View {
+        List(selection: $section) {
+            Section(L10n.text("matrix.sidebar.workspace")) {
+                ForEach(MatrixSection.allCases) { item in
+                    Label(item.title, systemImage: item.symbol)
+                        .badge(badgeCount(for: item))
+                        .tag(item)
+                }
+            }
+
+            Section(L10n.text("matrix.sidebar.today")) {
+                ForEach(Quadrant.allCases) { quadrant in
+                    HStack {
+                        Circle()
+                            .fill(quadrant.tint)
+                            .frame(width: 8, height: 8)
+                        Text(quadrant.title)
+                        Spacer()
+                        Text("\(model.todos(in: quadrant).count)")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .navigationTitle(L10n.text("matrix.navigation.title"))
+        .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 250)
+    }
+
+    @ViewBuilder
+    private var sectionContent: some View {
+        Group {
+            switch section {
+            case .board:
+                MatrixBoardContent()
+            case .review:
+                ReviewInboxContent()
+            case .completed:
+                CompletedContent()
+            case .imports:
+                ImportHistoryContent()
+            }
+        }
+        .navigationSplitViewColumnWidth(min: 580, ideal: 760)
     }
 
     private func badgeCount(for section: MatrixSection) -> Int {

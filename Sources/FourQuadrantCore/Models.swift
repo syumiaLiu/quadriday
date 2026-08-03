@@ -185,15 +185,96 @@ public struct BatchReceipt: Codable, Identifiable, Sendable {
     }
 }
 
+public struct ReportSourceKey: Codable, Hashable, Sendable {
+    public let namespace: String
+    public let reportID: String
+
+    public init(namespace: String, reportID: String) {
+        self.namespace = namespace
+        self.reportID = reportID
+    }
+}
+
+public struct ReportSourceRecord: Codable, Identifiable, Sendable {
+    public var id: ReportSourceKey { key }
+
+    public let key: ReportSourceKey
+    public var sourceURL: URL
+    public var sourceGeneratedAt: Date
+    public var lastSeenBatchID: String
+
+    public init(
+        key: ReportSourceKey,
+        sourceURL: URL,
+        sourceGeneratedAt: Date,
+        lastSeenBatchID: String
+    ) {
+        self.key = key
+        self.sourceURL = sourceURL
+        self.sourceGeneratedAt = sourceGeneratedAt
+        self.lastSeenBatchID = lastSeenBatchID
+    }
+}
+
 public struct StoreSnapshot: Codable, Sendable {
     public var schemaVersion: Int
     public var todos: [TodoRecord]
     public var batches: [BatchReceipt]
+    public var reportSources: [ReportSourceRecord]
 
-    public init(schemaVersion: Int = 1, todos: [TodoRecord] = [], batches: [BatchReceipt] = []) {
+    public init(
+        schemaVersion: Int = 1,
+        todos: [TodoRecord] = [],
+        batches: [BatchReceipt] = [],
+        reportSources: [ReportSourceRecord] = []
+    ) {
         self.schemaVersion = schemaVersion
         self.todos = todos
         self.batches = batches
+        self.reportSources = reportSources
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion
+        case todos
+        case batches
+        case reportSources
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decode(Int.self, forKey: .schemaVersion)
+        todos = try container.decodeIfPresent([TodoRecord].self, forKey: .todos) ?? []
+        batches = try container.decodeIfPresent([BatchReceipt].self, forKey: .batches) ?? []
+        reportSources = try container.decodeIfPresent(
+            [ReportSourceRecord].self,
+            forKey: .reportSources
+        ) ?? []
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(schemaVersion, forKey: .schemaVersion)
+        try container.encode(todos, forKey: .todos)
+        try container.encode(batches, forKey: .batches)
+        try container.encode(reportSources, forKey: .reportSources)
+    }
+
+    public func resolvedSourceURL(for todo: TodoRecord) -> URL? {
+        if let sourceURL = todo.sourceURL {
+            return sourceURL
+        }
+        guard let reportID = todo.sourceReportID?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !reportID.isEmpty else {
+            return nil
+        }
+
+        let key = ReportSourceKey(namespace: todo.sourceKey.namespace, reportID: reportID)
+        if let reportSource = reportSources.first(where: { $0.key == key })?.sourceURL {
+            return reportSource
+        }
+
+        return nil
     }
 }
 
@@ -202,6 +283,7 @@ public struct InboxBatch: Codable, Sendable {
     public let sourceNamespace: String
     public let batchID: String
     public let sourceReportID: String?
+    public let sourceURL: URL?
     public let generatedAt: Date
     public let items: [InboxItem]
 
@@ -210,9 +292,16 @@ public struct InboxBatch: Codable, Sendable {
         case sourceNamespace
         case batchID = "batchId"
         case sourceReportID = "sourceReportId"
+        case sourceURL = "sourceUrl"
         case generatedAt
         case items
     }
+}
+
+public enum SourceURLUpdate: Sendable {
+    case absent
+    case clear
+    case value(URL)
 }
 
 public struct InboxItem: Codable, Sendable {
@@ -225,7 +314,14 @@ public struct InboxItem: Codable, Sendable {
     public let confidence: Double
     public let reason: String?
     public let sourceExcerpt: String?
-    public let sourceURL: URL?
+    public let sourceURLUpdate: SourceURLUpdate
+
+    public var sourceURL: URL? {
+        guard case .value(let sourceURL) = sourceURLUpdate else {
+            return nil
+        }
+        return sourceURL
+    }
 
     enum CodingKeys: String, CodingKey {
         case sourceID = "externalId"
@@ -238,6 +334,48 @@ public struct InboxItem: Codable, Sendable {
         case reason
         case sourceExcerpt
         case sourceURL = "sourceUrl"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        sourceID = try container.decode(String.self, forKey: .sourceID)
+        title = try container.decode(String.self, forKey: .title)
+        notes = try container.decodeIfPresent(String.self, forKey: .notes)
+        dueAt = try container.decodeIfPresent(Date.self, forKey: .dueAt)
+        important = try container.decode(Bool.self, forKey: .important)
+        urgent = try container.decode(Bool.self, forKey: .urgent)
+        confidence = try container.decode(Double.self, forKey: .confidence)
+        reason = try container.decodeIfPresent(String.self, forKey: .reason)
+        sourceExcerpt = try container.decodeIfPresent(String.self, forKey: .sourceExcerpt)
+
+        if !container.contains(.sourceURL) {
+            sourceURLUpdate = .absent
+        } else if try container.decodeNil(forKey: .sourceURL) {
+            sourceURLUpdate = .clear
+        } else {
+            sourceURLUpdate = .value(try container.decode(URL.self, forKey: .sourceURL))
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(sourceID, forKey: .sourceID)
+        try container.encode(title, forKey: .title)
+        try container.encodeIfPresent(notes, forKey: .notes)
+        try container.encodeIfPresent(dueAt, forKey: .dueAt)
+        try container.encode(important, forKey: .important)
+        try container.encode(urgent, forKey: .urgent)
+        try container.encode(confidence, forKey: .confidence)
+        try container.encodeIfPresent(reason, forKey: .reason)
+        try container.encodeIfPresent(sourceExcerpt, forKey: .sourceExcerpt)
+        switch sourceURLUpdate {
+        case .absent:
+            break
+        case .clear:
+            try container.encodeNil(forKey: .sourceURL)
+        case .value(let sourceURL):
+            try container.encode(sourceURL, forKey: .sourceURL)
+        }
     }
 }
 
