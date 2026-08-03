@@ -1,0 +1,5 @@
+.build/
+.prototype-data/
+.quadriday-data/
+.swiftpm/
+.DS_Store

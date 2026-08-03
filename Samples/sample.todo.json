@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "sourceNamespace": "daily-report",
+  "batchId": "daily-2026-08-03-sample-v1",
+  "sourceReportId": "daily-summary-2026-08-03",
+  "generatedAt": "2026-08-03T10:30:00+08:00",
+  "items": [
+    {
+      "externalId": "release-blocker-review",
+      "title": "完成新版发布前的方案评审",
+      "notes": "整理风险清单，并在评审会上给出上线结论。",
+      "dueAt": "2026-08-04T15:00:00+08:00",
+      "important": true,
+      "urgent": true,
+      "confidence": 0.96,
+      "reason": "明日下午评审，且正在阻塞本周发布",
+      "sourceExcerpt": "明天下午完成新版方案评审，结论会直接影响本周能否上线。"
+    },
+    {
+      "externalId": "production-timeout",
+      "title": "定位线上接口超时问题",
+      "notes": "先确认影响面，再补充监控和回滚建议。",
+      "dueAt": "2026-08-03T17:00:00+08:00",
+      "important": true,
+      "urgent": true,
+      "confidence": 0.99,
+      "reason": "线上故障正在影响用户，并有明确恢复时限",
+      "sourceExcerpt": "午后开始有用户反馈接口超时，今天下班前需要给出恢复方案。"
+    },
+    {
+      "externalId": "q3-objective-plan",
+      "title": "拆解三季度核心目标",
+      "notes": "把目标拆成可验证的里程碑与负责人。",
+      "dueAt": "2026-08-08T18:00:00+08:00",
+      "important": true,
+      "urgent": false,
+      "confidence": 0.91,
+      "reason": "关联季度目标，但本周内仍有规划空间",
+      "sourceExcerpt": "本周抽时间把三季度目标拆到具体里程碑，避免月底再被动追赶。"
+    },
+    {
+      "externalId": "import-contract-doc",
+      "title": "补齐 Todo 导入协议说明",
+      "notes": "写清 batchId、externalId 与重导规则。",
+      "dueAt": "2026-08-10T18:00:00+08:00",
+      "important": true,
+      "urgent": false,
+      "confidence": 0.86,
+      "reason": "能减少后续集成成本，目前没有迫近截止时间",
+      "sourceExcerpt": "Todo JSON 的字段和重导语义需要形成一页文档。"
+    },
+    {
+      "externalId": "meeting-room-reply",
+      "title": "回复会议室调整确认",
+      "dueAt": "2026-08-03T14:00:00+08:00",
+      "important": false,
+      "urgent": true,
+      "confidence": 0.89,
+      "reason": "需要今天及时回复，但对核心目标影响有限",
+      "sourceExcerpt": "行政同学等我确认下午会议室是否调整。"
+    },
+    {
+      "externalId": "bookmark-cleanup",
+      "title": "整理浏览器收藏夹",
+      "important": false,
+      "urgent": false,
+      "confidence": 0.82,
+      "reason": "没有截止时间，也不直接影响当前目标",
+      "sourceExcerpt": "有空可以把最近积累的浏览器收藏整理一下。"
+    },
+    {
+      "externalId": "automation-exploration",
+      "title": "研究日报自动归档的新方案",
+      "notes": "原文更像想法，暂不确定是否已经形成承诺。",
+      "important": true,
+      "urgent": false,
+      "confidence": 0.58,
+      "reason": "可能提升长期效率，但是否值得近期投入还不明确",
+      "sourceExcerpt": "也许可以研究一下新的日报自动归档方式。"
+    },
+    {
+      "externalId": "industry-article",
+      "title": "阅读同事分享的行业文章",
+      "important": false,
+      "urgent": false,
+      "confidence": 0.63,
+      "reason": "缺少明确行动价值与时间要求，需要你确认",
+      "sourceExcerpt": "同事分享了一篇行业文章，之后可以看看。"
+    }
+  ]
+}

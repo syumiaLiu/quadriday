@@ -1,0 +1,186 @@
+import AppKit
+import FourQuadrantCore
+import SwiftUI
+
+enum DisplayMode: String, CaseIterable, Identifiable {
+    case matrix = "A"
+    case focus = "B"
+    case review = "C"
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .matrix: L10n.text("display.mode.matrix.name")
+        case .focus: L10n.text("display.mode.focus.name")
+        case .review: L10n.text("display.mode.review.name")
+        }
+    }
+
+    var help: String {
+        L10n.format("display.mode.option.help", name)
+    }
+
+    var symbol: String {
+        switch self {
+        case .matrix: "square.grid.2x2"
+        case .focus: "scope"
+        case .review: "rectangle.3.group"
+        }
+    }
+}
+
+struct AppRootView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("display.mode") private var displayModeRawValue = DisplayMode.matrix.rawValue
+    @State private var isQuickAddPresented = false
+
+    private var displayMode: DisplayMode {
+        get { DisplayMode(rawValue: displayModeRawValue) ?? .matrix }
+        nonmutating set { displayModeRawValue = newValue.rawValue }
+    }
+
+    var body: some View {
+        Group {
+            switch displayMode {
+            case .matrix:
+                MatrixLayoutView()
+            case .focus:
+                FocusLayoutView()
+            case .review:
+                ReviewLayoutView()
+            }
+        }
+        .frame(
+            minWidth: 1_020,
+            maxWidth: .infinity,
+            minHeight: 700,
+            maxHeight: .infinity
+        )
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker(L10n.text("display.mode.picker.label"), selection: displayModeBinding) {
+                    ForEach(DisplayMode.allCases) { mode in
+                        Label(mode.name, systemImage: mode.symbol)
+                            .labelStyle(.iconOnly)
+                            .help(mode.help)
+                            .accessibilityLabel(mode.name)
+                            .accessibilityHint(mode.help)
+                            .accessibilityIdentifier("display-mode-\(mode.rawValue)")
+                            .tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 132)
+                .accessibilityLabel(L10n.text("display.mode.picker.label"))
+                .accessibilityValue(displayMode.name)
+                .accessibilityHint(L10n.text("display.mode.picker.help"))
+                .accessibilityIdentifier("display-mode-picker")
+                .help(L10n.text("display.mode.picker.help"))
+            }
+
+            ToolbarItemGroup(placement: .primaryAction) {
+                Label(model.syncMessage, systemImage: model.isScanning ? "arrow.triangle.2.circlepath" : "checkmark.circle")
+                    .foregroundStyle(.secondary)
+                    .labelStyle(.titleAndIcon)
+
+                Button {
+                    model.requestInboxScan()
+                } label: {
+                    Label(L10n.text("inbox.scan.action"), systemImage: "arrow.clockwise")
+                }
+                .help(L10n.text("inbox.scan.help"))
+
+                Button {
+                    NSWorkspace.shared.activateFileViewerSelecting([model.paths.inboxDirectory])
+                } label: {
+                    Label(L10n.text("inbox.open.action"), systemImage: "folder")
+                }
+
+                Button {
+                    isQuickAddPresented = true
+                } label: {
+                    Label(L10n.text("todo.new.action"), systemImage: "plus")
+                }
+                .keyboardShortcut("n", modifiers: .command)
+            }
+        }
+        .sheet(isPresented: $isQuickAddPresented) {
+            QuickAddView()
+                .environmentObject(model)
+        }
+        .onAppear {
+            model.start()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                model.requestInboxScan()
+            }
+        }
+    }
+
+    private var displayModeBinding: Binding<DisplayMode> {
+        Binding(
+            get: { displayMode },
+            set: { displayMode = $0 }
+        )
+    }
+}
+
+private struct QuickAddView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var quadrant = Quadrant.importantNotUrgent
+    @State private var hasDueDate = false
+    @State private var dueAt = Date().addingTimeInterval(86_400)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(L10n.text("quickAdd.title"))
+                    .font(.title2.bold())
+                Text(L10n.text("quickAdd.description"))
+                    .foregroundStyle(.secondary)
+            }
+
+            TextField(L10n.text("quickAdd.todoTitle.placeholder"), text: $title)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(add)
+
+            Picker(L10n.text("quickAdd.quadrant.label"), selection: $quadrant) {
+                ForEach(Quadrant.allCases) { quadrant in
+                    Label(quadrant.title, systemImage: quadrant.symbol)
+                        .tag(quadrant)
+                }
+            }
+
+            Toggle(L10n.text("quickAdd.dueDate.toggle"), isOn: $hasDueDate)
+            if hasDueDate {
+                DatePicker(L10n.text("quickAdd.dueDate.label"), selection: $dueAt)
+            }
+
+            HStack {
+                Spacer()
+                Button(L10n.text("common.action.cancel")) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(L10n.text("quickAdd.action.add"), action: add)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(24)
+        .frame(width: 440)
+    }
+
+    private func add() {
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        model.addTodo(
+            title: title,
+            quadrant: quadrant,
+            dueAt: hasDueDate ? dueAt : nil
+        )
+        dismiss()
+    }
+}
