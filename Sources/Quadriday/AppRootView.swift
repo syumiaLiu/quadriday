@@ -33,9 +33,13 @@ enum DisplayMode: String, CaseIterable, Identifiable {
 struct AppRootView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("display.mode") private var displayModeRawValue = DisplayMode.matrix.rawValue
     @SceneStorage("detail.sidebar.isPresented") private var isDetailSidebarPresented = true
     @State private var isQuickAddPresented = false
+    @State private var todoPendingDeletion: TodoRecord?
+    @State private var isDeleteConfirmationPresented = false
+    @State private var isSourceOpenFailurePresented = false
 
     private var displayMode: DisplayMode {
         get { DisplayMode(rawValue: displayModeRawValue) ?? .matrix }
@@ -58,6 +62,28 @@ struct AppRootView: View {
             maxWidth: .infinity,
             minHeight: 700,
             maxHeight: .infinity
+        )
+        .environment(
+            \.openTodoDetail,
+            OpenTodoDetailAction { todoID in
+                model.selectedTodoID = todoID
+                detailSidebarBinding.wrappedValue = true
+            }
+        )
+        .environment(
+            \.openTodoSource,
+            OpenTodoSourceAction { url in
+                if !NSWorkspace.shared.open(url) {
+                    isSourceOpenFailurePresented = true
+                }
+            }
+        )
+        .environment(
+            \.requestTodoDeletion,
+            RequestTodoDeletionAction { todo in
+                todoPendingDeletion = todo
+                isDeleteConfirmationPresented = true
+            }
         )
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -82,7 +108,7 @@ struct AppRootView: View {
             }
 
             ToolbarItemGroup(placement: .primaryAction) {
-                Toggle(isOn: $isDetailSidebarPresented) {
+                Toggle(isOn: detailSidebarBinding) {
                     Label(
                         L10n.text("detail.sidebar.title"),
                         systemImage: "sidebar.trailing"
@@ -136,6 +162,30 @@ struct AppRootView: View {
             QuickAddView()
                 .environmentObject(model)
         }
+        .alert(
+            L10n.text("detail.source_open_failed.title"),
+            isPresented: $isSourceOpenFailurePresented
+        ) {
+            Button(L10n.text("common.ok"), role: .cancel) {}
+        } message: {
+            Text(L10n.text("detail.source_open_failed.message"))
+        }
+        .confirmationDialog(
+            L10n.text("detail.delete.confirmation.title"),
+            isPresented: deleteConfirmationBinding,
+            titleVisibility: .visible,
+            presenting: todoPendingDeletion
+        ) { todo in
+            Button(L10n.text("detail.delete.confirmation.action"), role: .destructive) {
+                model.deleteTodo(todo.id)
+                todoPendingDeletion = nil
+            }
+            Button(L10n.text("common.action.cancel"), role: .cancel) {
+                todoPendingDeletion = nil
+            }
+        } message: { todo in
+            Text(L10n.format("detail.delete.confirmation.message", todo.sourceTitle))
+        }
         .onAppear {
             model.start()
         }
@@ -150,6 +200,29 @@ struct AppRootView: View {
         Binding(
             get: { displayMode },
             set: { displayMode = $0 }
+        )
+    }
+
+    private var detailSidebarBinding: Binding<Bool> {
+        Binding(
+            get: { isDetailSidebarPresented },
+            set: { isPresented in
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
+                    isDetailSidebarPresented = isPresented
+                }
+            }
+        )
+    }
+
+    private var deleteConfirmationBinding: Binding<Bool> {
+        Binding(
+            get: { isDeleteConfirmationPresented },
+            set: { isPresented in
+                isDeleteConfirmationPresented = isPresented
+                if !isPresented {
+                    todoPendingDeletion = nil
+                }
+            }
         )
     }
 }

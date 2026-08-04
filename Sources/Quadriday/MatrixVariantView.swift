@@ -34,23 +34,20 @@ struct MatrixLayoutView: View {
     let showsDetail: Bool
 
     var body: some View {
-        Group {
-            if showsDetail {
-                NavigationSplitView {
-                    sidebar
-                } content: {
-                    sectionContent
-                } detail: {
-                    TodoDetailPanel(todo: model.selectedTodo)
-                        .navigationSplitViewColumnWidth(min: 260, ideal: 320, max: 390)
-                }
-            } else {
-                NavigationSplitView {
-                    sidebar
-                } detail: {
-                    sectionContent
-                }
+        AnimatedDetailSidebar(
+            isPresented: showsDetail,
+            minimumContentWidth: 760,
+            minimumDetailWidth: 260,
+            idealDetailWidth: 320,
+            maximumDetailWidth: 390
+        ) {
+            NavigationSplitView {
+                sidebar
+            } detail: {
+                sectionContent
             }
+        } detail: {
+            TodoDetailPanel(todo: model.selectedTodo)
         }
     }
 

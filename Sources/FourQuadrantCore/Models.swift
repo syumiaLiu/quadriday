@@ -216,22 +216,35 @@ public struct ReportSourceRecord: Codable, Identifiable, Sendable {
     }
 }
 
+public struct DeletedTodoRecord: Codable, Sendable {
+    public let sourceKey: SourceKey
+    public var deletedAt: Date
+
+    public init(sourceKey: SourceKey, deletedAt: Date) {
+        self.sourceKey = sourceKey
+        self.deletedAt = deletedAt
+    }
+}
+
 public struct StoreSnapshot: Codable, Sendable {
     public var schemaVersion: Int
     public var todos: [TodoRecord]
     public var batches: [BatchReceipt]
     public var reportSources: [ReportSourceRecord]
+    public var deletedTodos: [DeletedTodoRecord]
 
     public init(
         schemaVersion: Int = 1,
         todos: [TodoRecord] = [],
         batches: [BatchReceipt] = [],
-        reportSources: [ReportSourceRecord] = []
+        reportSources: [ReportSourceRecord] = [],
+        deletedTodos: [DeletedTodoRecord] = []
     ) {
         self.schemaVersion = schemaVersion
         self.todos = todos
         self.batches = batches
         self.reportSources = reportSources
+        self.deletedTodos = deletedTodos
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -239,6 +252,7 @@ public struct StoreSnapshot: Codable, Sendable {
         case todos
         case batches
         case reportSources
+        case deletedTodos
     }
 
     public init(from decoder: Decoder) throws {
@@ -250,6 +264,10 @@ public struct StoreSnapshot: Codable, Sendable {
             [ReportSourceRecord].self,
             forKey: .reportSources
         ) ?? []
+        deletedTodos = try container.decodeIfPresent(
+            [DeletedTodoRecord].self,
+            forKey: .deletedTodos
+        ) ?? []
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -258,6 +276,7 @@ public struct StoreSnapshot: Codable, Sendable {
         try container.encode(todos, forKey: .todos)
         try container.encode(batches, forKey: .batches)
         try container.encode(reportSources, forKey: .reportSources)
+        try container.encode(deletedTodos, forKey: .deletedTodos)
     }
 
     public func resolvedSourceURL(for todo: TodoRecord) -> URL? {

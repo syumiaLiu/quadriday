@@ -57,6 +57,7 @@
 "todo.urgent" = "Urgent";
 "todo.restore" = "Restore Todo";
 "todo.complete" = "Mark Complete";
+"todo.context.show_details" = "Show Details";
 
 "matrix.section.board" = "Matrix";
 "matrix.section.review" = "Needs Review";
@@ -130,6 +131,10 @@
 "detail.sidebar.state.shown" = "Shown";
 "detail.sidebar.state.hidden" = "Hidden";
 "detail.restore_suggestion" = "Restore Suggested Quadrant";
+"detail.delete.action" = "Delete Todo";
+"detail.delete.confirmation.title" = "Delete This Todo?";
+"detail.delete.confirmation.message" = "“%@” will be permanently deleted and won’t be added again by future syncs. This action can’t be undone.";
+"detail.delete.confirmation.action" = "Delete Permanently";
 "detail.empty.title" = "Select a Todo";
 "detail.empty.description" = "Review its classification, source excerpt, and quadrant.";
 

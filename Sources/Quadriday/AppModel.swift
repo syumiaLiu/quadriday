@@ -132,6 +132,26 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func setImportance(_ isImportant: Bool, for todo: TodoRecord) {
+        moveTodo(
+            todo.id,
+            to: Quadrant(
+                important: isImportant,
+                urgent: todo.effectiveQuadrant.isUrgent
+            )
+        )
+    }
+
+    func setUrgency(_ isUrgent: Bool, for todo: TodoRecord) {
+        moveTodo(
+            todo.id,
+            to: Quadrant(
+                important: todo.effectiveQuadrant.isImportant,
+                urgent: isUrgent
+            )
+        )
+    }
+
     func clearManualPlacement(_ id: UUID) {
         Task {
             do {
@@ -170,6 +190,21 @@ final class AppModel: ObservableObject {
 
     func restore(_ id: UUID) {
         setLifecycle(id, lifecycle: .active)
+    }
+
+    func deleteTodo(_ id: UUID) {
+        Task {
+            do {
+                try await store.deleteTodo(id)
+                snapshot = await store.currentSnapshot()
+                if selectedTodoID == id {
+                    selectedTodoID = nil
+                }
+                lastError = nil
+            } catch {
+                lastError = error.localizedDescription
+            }
+        }
     }
 
     private func setReview(_ id: UUID, status: ReviewStatus) {

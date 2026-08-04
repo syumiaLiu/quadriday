@@ -57,6 +57,7 @@
 "todo.urgent" = "紧急";
 "todo.restore" = "恢复任务";
 "todo.complete" = "标记完成";
+"todo.context.show_details" = "查看详情";
 
 "matrix.section.board" = "四象限";
 "matrix.section.review" = "待确认";
@@ -130,6 +131,10 @@
 "detail.sidebar.state.shown" = "已展开";
 "detail.sidebar.state.hidden" = "已收起";
 "detail.restore_suggestion" = "恢复模型建议象限";
+"detail.delete.action" = "删除 Todo";
+"detail.delete.confirmation.title" = "删除这个 Todo？";
+"detail.delete.confirmation.message" = "“%@”将被永久删除，后续同步也不会重新添加。此操作无法撤销。";
+"detail.delete.confirmation.action" = "永久删除";
 "detail.empty.title" = "选择一个 Todo";
 "detail.empty.description" = "查看分类依据、日报原文并调整象限。";
 

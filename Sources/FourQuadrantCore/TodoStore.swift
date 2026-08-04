@@ -310,6 +310,7 @@ public actor TodoStore {
         var indexBySourceKey = Dictionary(
             uniqueKeysWithValues: draft.todos.indices.map { (draft.todos[$0].sourceKey, $0) }
         )
+        let deletedSourceKeys = Set(draft.deletedTodos.map(\.sourceKey))
         var insertedCount = 0
         var updatedCount = 0
         var pendingCount = 0
@@ -349,6 +350,7 @@ public actor TodoStore {
 
         for item in batch.items {
             let key = SourceKey(namespace: batch.sourceNamespace, sourceID: item.sourceID)
+            guard !deletedSourceKeys.contains(key) else { continue }
             let suggestedQuadrant = Quadrant(important: item.important, urgent: item.urgent)
 
             if let index = indexBySourceKey[key] {
@@ -540,6 +542,27 @@ public actor TodoStore {
         draft.todos[index].lifecycle = lifecycle
         draft.todos[index].completedAt = lifecycle == .completed ? now : nil
         draft.todos[index].updatedAt = now
+        try persist(draft)
+        snapshot = draft
+    }
+
+    public func deleteTodo(_ id: UUID, now: Date = Date()) throws {
+        var draft = snapshot
+        guard let index = draft.todos.firstIndex(where: { $0.id == id }) else {
+            throw TodoStoreError.missingTodo(id)
+        }
+
+        let deletedTodo = draft.todos.remove(at: index)
+        if let deletionIndex = draft.deletedTodos.firstIndex(
+            where: { $0.sourceKey == deletedTodo.sourceKey }
+        ) {
+            draft.deletedTodos[deletionIndex].deletedAt = now
+        } else {
+            draft.deletedTodos.append(
+                DeletedTodoRecord(sourceKey: deletedTodo.sourceKey, deletedAt: now)
+            )
+        }
+
         try persist(draft)
         snapshot = draft
     }

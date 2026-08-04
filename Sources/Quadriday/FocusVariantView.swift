@@ -7,7 +7,13 @@ struct FocusLayoutView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            HSplitView {
+            AnimatedDetailSidebar(
+                isPresented: showsDetail,
+                minimumContentWidth: 690,
+                minimumDetailWidth: 270,
+                idealDetailWidth: 310,
+                maximumDetailWidth: 350
+            ) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
                         AppHeader(
@@ -46,12 +52,9 @@ struct FocusLayoutView: View {
                         endPoint: .center
                     )
                 )
-
-                if showsDetail {
-                    TodoDetailPanel(todo: model.selectedTodo, minimal: true)
-                        .frame(minWidth: 270, idealWidth: 310, maxWidth: 350)
-                        .frame(height: geometry.size.height)
-                }
+            } detail: {
+                TodoDetailPanel(todo: model.selectedTodo, minimal: true)
+                    .frame(height: geometry.size.height)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
@@ -90,6 +93,7 @@ private struct MetricPill: View {
 
 private struct PendingFocusBanner: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.openTodoDetail) private var openTodoDetail
     let todo: TodoRecord
     let remaining: Int
 
@@ -110,9 +114,10 @@ private struct PendingFocusBanner: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            .todoDetailSelection(todo.id)
             Spacer()
             Button(L10n.text("common.view")) {
-                model.selectedTodoID = todo.id
+                openTodoDetail(todo.id)
             }
             Button(L10n.text("common.accept")) {
                 model.accept(todo.id)
@@ -126,6 +131,7 @@ private struct PendingFocusBanner: View {
             RoundedRectangle(cornerRadius: 14)
                 .stroke(.orange.opacity(0.18), lineWidth: 1)
         }
+        .todoContextMenu(for: todo)
     }
 }
 

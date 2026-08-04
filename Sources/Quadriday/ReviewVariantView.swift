@@ -6,17 +6,22 @@ struct ReviewLayoutView: View {
     let showsDetail: Bool
 
     var body: some View {
-        HSplitView {
-            reviewQueue
-                .frame(minWidth: 250, idealWidth: 290, maxWidth: 340)
-
-            board
-                .frame(minWidth: 520)
-
-            if showsDetail {
-                TodoDetailPanel(todo: model.selectedTodo, minimal: true)
+        AnimatedDetailSidebar(
+            isPresented: showsDetail,
+            minimumContentWidth: 770,
+            minimumDetailWidth: 250,
+            idealDetailWidth: 290,
+            maximumDetailWidth: 340
+        ) {
+            HSplitView {
+                reviewQueue
                     .frame(minWidth: 250, idealWidth: 290, maxWidth: 340)
+
+                board
+                    .frame(minWidth: 520)
             }
+        } detail: {
+            TodoDetailPanel(todo: model.selectedTodo, minimal: true)
         }
         .background(QuadridayTheme.background)
     }

@@ -2,6 +2,363 @@ import AppKit
 import FourQuadrantCore
 import SwiftUI
 
+struct OpenTodoDetailAction {
+    private let handler: (UUID) -> Void
+
+    init(_ handler: @escaping (UUID) -> Void = { _ in }) {
+        self.handler = handler
+    }
+
+    func callAsFunction(_ todoID: UUID) {
+        handler(todoID)
+    }
+}
+
+struct OpenTodoSourceAction {
+    private let handler: (URL) -> Void
+
+    init(_ handler: @escaping (URL) -> Void = { _ in }) {
+        self.handler = handler
+    }
+
+    func callAsFunction(_ url: URL) {
+        handler(url)
+    }
+}
+
+struct RequestTodoDeletionAction {
+    private let handler: (TodoRecord) -> Void
+
+    init(_ handler: @escaping (TodoRecord) -> Void = { _ in }) {
+        self.handler = handler
+    }
+
+    func callAsFunction(_ todo: TodoRecord) {
+        handler(todo)
+    }
+}
+
+private struct OpenTodoDetailActionKey: EnvironmentKey {
+    static let defaultValue = OpenTodoDetailAction()
+}
+
+private struct OpenTodoSourceActionKey: EnvironmentKey {
+    static let defaultValue = OpenTodoSourceAction()
+}
+
+private struct RequestTodoDeletionActionKey: EnvironmentKey {
+    static let defaultValue = RequestTodoDeletionAction()
+}
+
+extension EnvironmentValues {
+    var openTodoDetail: OpenTodoDetailAction {
+        get { self[OpenTodoDetailActionKey.self] }
+        set { self[OpenTodoDetailActionKey.self] = newValue }
+    }
+
+    var openTodoSource: OpenTodoSourceAction {
+        get { self[OpenTodoSourceActionKey.self] }
+        set { self[OpenTodoSourceActionKey.self] = newValue }
+    }
+
+    var requestTodoDeletion: RequestTodoDeletionAction {
+        get { self[RequestTodoDeletionActionKey.self] }
+        set { self[RequestTodoDeletionActionKey.self] = newValue }
+    }
+}
+
+private struct TodoDetailSelectionModifier: ViewModifier {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.openTodoDetail) private var openTodoDetail
+    let todoID: UUID
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .gesture(
+                TapGesture(count: 2)
+                    .exclusively(before: TapGesture(count: 1))
+                    .onEnded { result in
+                        switch result {
+                        case .first:
+                            openTodoDetail(todoID)
+                        case .second:
+                            model.selectedTodoID = todoID
+                        }
+                    }
+            )
+    }
+}
+
+private struct TodoContextMenuModifier: ViewModifier {
+    let todo: TodoRecord
+
+    func body(content: Content) -> some View {
+        content.contextMenu {
+            TodoActionMenu(todo: todo)
+        }
+    }
+}
+
+extension View {
+    func todoDetailSelection(_ todoID: UUID) -> some View {
+        modifier(TodoDetailSelectionModifier(todoID: todoID))
+    }
+
+    func todoContextMenu(for todo: TodoRecord) -> some View {
+        modifier(TodoContextMenuModifier(todo: todo))
+    }
+}
+
+private struct TodoActionMenu: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.openTodoDetail) private var openTodoDetail
+    @Environment(\.openTodoSource) private var openTodoSource
+    @Environment(\.requestTodoDeletion) private var requestTodoDeletion
+    let todo: TodoRecord
+
+    var body: some View {
+        Button {
+            openTodoDetail(todo.id)
+        } label: {
+            Label(L10n.text("todo.context.show_details"), systemImage: "sidebar.right")
+        }
+
+        if let sourceURL {
+            Button {
+                openTodoSource(sourceURL)
+            } label: {
+                Label(sourceActionLabel(for: sourceURL), systemImage: "arrow.up.forward.app")
+            }
+
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(sourceURL.absoluteString, forType: .string)
+            } label: {
+                Label(L10n.text("detail.copy_source_link"), systemImage: "doc.on.doc")
+            }
+        }
+
+        Divider()
+
+        if todo.review.status == .pending {
+            Button {
+                model.accept(todo.id)
+            } label: {
+                Label(L10n.text("common.accept_suggestion"), systemImage: "checkmark.circle")
+            }
+
+            Button {
+                model.reject(todo.id)
+            } label: {
+                Label(L10n.text("common.ignore"), systemImage: "eye.slash")
+            }
+        } else {
+            Button {
+                model.toggleCompleted(todo.id)
+            } label: {
+                Label(
+                    L10n.text(todo.lifecycle == .completed ? "todo.restore" : "todo.complete"),
+                    systemImage: todo.lifecycle == .completed ? "arrow.uturn.backward.circle" : "checkmark.circle"
+                )
+            }
+
+            Button {
+                if todo.lifecycle == .archived {
+                    model.restore(todo.id)
+                } else {
+                    model.archive(todo.id)
+                }
+            } label: {
+                Label(
+                    L10n.text(todo.lifecycle == .archived ? "common.restore" : "common.archive"),
+                    systemImage: todo.lifecycle == .archived ? "tray.and.arrow.up" : "archivebox"
+                )
+            }
+        }
+
+        Divider()
+
+        Toggle(isOn: importanceBinding) {
+            Label(L10n.text("todo.important"), systemImage: "star")
+        }
+
+        Toggle(isOn: urgencyBinding) {
+            Label(L10n.text("todo.urgent"), systemImage: "exclamationmark.circle")
+        }
+
+        if todo.manualPlacement != nil {
+            Button {
+                model.clearManualPlacement(todo.id)
+            } label: {
+                Label(L10n.text("detail.restore_suggestion"), systemImage: "arrow.uturn.backward")
+            }
+        }
+
+        Divider()
+
+        Button(role: .destructive) {
+            requestTodoDeletion(todo)
+        } label: {
+            Label(L10n.text("detail.delete.action"), systemImage: "trash")
+        }
+    }
+
+    private var sourceURL: URL? {
+        model.snapshot.resolvedSourceURL(for: todo)
+    }
+
+    private var importanceBinding: Binding<Bool> {
+        Binding(
+            get: { todo.effectiveQuadrant.isImportant },
+            set: { model.setImportance($0, for: todo) }
+        )
+    }
+
+    private var urgencyBinding: Binding<Bool> {
+        Binding(
+            get: { todo.effectiveQuadrant.isUrgent },
+            set: { model.setUrgency($0, for: todo) }
+        )
+    }
+
+    private func sourceActionLabel(for url: URL) -> String {
+        L10n.text(
+            url.scheme?.lowercased() == "obsidian"
+                ? "detail.open_in_obsidian"
+                : "detail.open_source"
+        )
+    }
+}
+
+struct AnimatedDetailSidebar<Content: View, Detail: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let isPresented: Bool
+    let minimumContentWidth: CGFloat
+    let minimumDetailWidth: CGFloat
+    let maximumDetailWidth: CGFloat
+
+    @State private var preferredDetailWidth: CGFloat
+    @State private var resizeStartWidth: CGFloat?
+    @State private var isResizeHandleHovered = false
+
+    private let content: () -> Content
+    private let detail: () -> Detail
+
+    init(
+        isPresented: Bool,
+        minimumContentWidth: CGFloat,
+        minimumDetailWidth: CGFloat,
+        idealDetailWidth: CGFloat,
+        maximumDetailWidth: CGFloat,
+        @ViewBuilder content: @escaping () -> Content,
+        @ViewBuilder detail: @escaping () -> Detail
+    ) {
+        self.isPresented = isPresented
+        self.minimumContentWidth = minimumContentWidth
+        self.minimumDetailWidth = minimumDetailWidth
+        self.maximumDetailWidth = maximumDetailWidth
+        self.content = content
+        self.detail = detail
+        _preferredDetailWidth = State(initialValue: idealDetailWidth)
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let detailWidth = displayedDetailWidth(in: geometry.size.width)
+
+            HStack(spacing: 0) {
+                content()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                detailPane(width: detailWidth)
+                    .frame(
+                        width: isPresented ? detailWidth : 0,
+                        alignment: .trailing
+                    )
+                    .clipped()
+                    .opacity(isPresented ? 1 : 0)
+                    .allowsHitTesting(isPresented)
+                    .accessibilityHidden(!isPresented)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .animation(sidebarAnimation, value: isPresented)
+        }
+    }
+
+    private func detailPane(width: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            resizeHandle(displayedWidth: width)
+
+            detail()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(width: width)
+        .background(QuadridayTheme.background)
+    }
+
+    private func resizeHandle(displayedWidth: CGFloat) -> some View {
+        Rectangle()
+            .fill(.clear)
+            .frame(width: 9)
+            .overlay(alignment: .leading) {
+                Rectangle()
+                    .fill(QuadridayTheme.border)
+                    .frame(width: 1)
+            }
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                guard hovering != isResizeHandleHovered else { return }
+                isResizeHandleHovered = hovering
+                if hovering {
+                    NSCursor.resizeLeftRight.push()
+                } else {
+                    NSCursor.pop()
+                }
+            }
+            .onDisappear {
+                if isResizeHandleHovered {
+                    NSCursor.pop()
+                    isResizeHandleHovered = false
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { value in
+                        if resizeStartWidth == nil {
+                            resizeStartWidth = displayedWidth
+                        }
+                        preferredDetailWidth = clampedDetailWidth(
+                            (resizeStartWidth ?? displayedWidth) - value.translation.width
+                        )
+                    }
+                    .onEnded { _ in
+                        resizeStartWidth = nil
+                    }
+            )
+            .accessibilityHidden(true)
+    }
+
+    private var sidebarAnimation: Animation? {
+        reduceMotion ? nil : .smooth(duration: 0.3)
+    }
+
+    private func displayedDetailWidth(in availableWidth: CGFloat) -> CGFloat {
+        let widthAllowedByContent = max(
+            minimumDetailWidth,
+            availableWidth - minimumContentWidth
+        )
+        return min(
+            preferredDetailWidth,
+            min(maximumDetailWidth, widthAllowedByContent)
+        )
+    }
+
+    private func clampedDetailWidth(_ width: CGFloat) -> CGFloat {
+        min(max(width, minimumDetailWidth), maximumDetailWidth)
+    }
+}
+
 struct AppHeader: View {
     let eyebrow: String
     let title: String
@@ -73,10 +430,7 @@ struct TodoCard: View {
                 .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                model.selectedTodoID = todo.id
-            }
+            .todoDetailSelection(todo.id)
         }
         .padding(compact ? 10 : 13)
         .background(QuadridayTheme.raised, in: RoundedRectangle(cornerRadius: compact ? 10 : 13))
@@ -85,6 +439,7 @@ struct TodoCard: View {
                 .stroke(model.selectedTodoID == todo.id ? todo.effectiveQuadrant.tint.opacity(0.75) : QuadridayTheme.border, lineWidth: model.selectedTodoID == todo.id ? 1.5 : 1)
         }
         .shadow(color: .black.opacity(compact ? 0.02 : 0.04), radius: 6, y: 2)
+        .todoContextMenu(for: todo)
         .draggable(todo.id.uuidString)
     }
 }
@@ -161,32 +516,35 @@ struct PendingTodoRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: dense ? 8 : 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(todo.sourceTitle)
-                        .font(dense ? .subheadline.weight(.semibold) : .body.weight(.semibold))
-                    if let excerpt = todo.sourceExcerpt {
-                        Text(L10n.format("todo.excerpt_quote", excerpt))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(dense ? 2 : 3)
+            VStack(alignment: .leading, spacing: dense ? 8 : 12) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(todo.sourceTitle)
+                            .font(dense ? .subheadline.weight(.semibold) : .body.weight(.semibold))
+                        if let excerpt = todo.sourceExcerpt {
+                            Text(L10n.format("todo.excerpt_quote", excerpt))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(dense ? 2 : 3)
+                        }
                     }
+                    Spacer()
+                    Text(todo.confidenceLabel)
+                        .font(.caption.bold())
+                        .foregroundStyle(.orange)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.orange.opacity(0.12), in: Capsule())
                 }
-                Spacer()
-                Text(todo.confidenceLabel)
-                    .font(.caption.bold())
-                    .foregroundStyle(.orange)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(.orange.opacity(0.12), in: Capsule())
-            }
 
-            if let reason = todo.displayReason {
-                Label(reason, systemImage: "sparkles")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                if let reason = todo.displayReason {
+                    Label(reason, systemImage: "sparkles")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
             }
+            .todoDetailSelection(todo.id)
 
             HStack {
                 Label(todo.suggestedQuadrant.title, systemImage: todo.suggestedQuadrant.symbol)
@@ -210,17 +568,15 @@ struct PendingTodoRow: View {
             RoundedRectangle(cornerRadius: 14)
                 .stroke(.orange.opacity(0.16), lineWidth: 1)
         }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            model.selectedTodoID = todo.id
-        }
+        .todoContextMenu(for: todo)
         .draggable(todo.id.uuidString)
     }
 }
 
 struct TodoDetailPanel: View {
     @EnvironmentObject private var model: AppModel
-    @State private var sourceOpenFailed = false
+    @Environment(\.openTodoSource) private var openTodoSource
+    @Environment(\.requestTodoDeletion) private var requestTodoDeletion
     let todo: TodoRecord?
     var minimal = false
 
@@ -313,6 +669,16 @@ struct TodoDetailPanel: View {
                             }
                             .font(.caption)
                         }
+
+                        Divider()
+
+                        Button(role: .destructive) {
+                            requestTodoDeletion(todo)
+                        } label: {
+                            Label(L10n.text("detail.delete.action"), systemImage: "trash")
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.red)
                     }
                     .padding(minimal ? 16 : 22)
                 }
@@ -323,14 +689,6 @@ struct TodoDetailPanel: View {
                     description: Text(L10n.text("detail.empty.description"))
                 )
             }
-        }
-        .alert(
-            L10n.text("detail.source_open_failed.title"),
-            isPresented: $sourceOpenFailed
-        ) {
-            Button(L10n.text("common.ok"), role: .cancel) {}
-        } message: {
-            Text(L10n.text("detail.source_open_failed.message"))
         }
     }
 
@@ -345,9 +703,7 @@ struct TodoDetailPanel: View {
             : L10n.text("detail.open_source")
 
         return Button {
-            if !NSWorkspace.shared.open(url) {
-                sourceOpenFailed = true
-            }
+            openTodoSource(url)
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: isObsidian ? "note.text" : "link")
@@ -407,24 +763,14 @@ struct TodoDetailPanel: View {
     private func importanceBinding(for todo: TodoRecord) -> Binding<Bool> {
         Binding(
             get: { todo.effectiveQuadrant.isImportant },
-            set: { newValue in
-                model.moveTodo(
-                    todo.id,
-                    to: Quadrant(important: newValue, urgent: todo.effectiveQuadrant.isUrgent)
-                )
-            }
+            set: { model.setImportance($0, for: todo) }
         )
     }
 
     private func urgencyBinding(for todo: TodoRecord) -> Binding<Bool> {
         Binding(
             get: { todo.effectiveQuadrant.isUrgent },
-            set: { newValue in
-                model.moveTodo(
-                    todo.id,
-                    to: Quadrant(important: todo.effectiveQuadrant.isImportant, urgent: newValue)
-                )
-            }
+            set: { model.setUrgency($0, for: todo) }
         )
     }
 }
