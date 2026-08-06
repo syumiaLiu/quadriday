@@ -58,6 +58,24 @@
 "todo.restore" = "恢复任务";
 "todo.complete" = "标记完成";
 "todo.context.show_details" = "查看详情";
+"todo.search.action" = "搜索 Todo…";
+"todo.search.help" = "搜索全部 Todo（⌘F）";
+"todo.search.title" = "全局查找";
+"todo.search.placeholder" = "搜索标题、日报原文或来源";
+"todo.search.clear" = "清除关键词";
+"todo.search.results_count" = "找到 %ld 项";
+"todo.search.prompt.title" = "搜索全部 Todo";
+"todo.search.prompt.description" = "输入关键词搜索标题、备注、分类理由、日报原文和来源。";
+"todo.search.no_results.title" = "未找到 Todo";
+"todo.search.no_results.description" = "没有与“%@”匹配的 Todo，请尝试其他关键词。";
+"todo.search.no_todos.title" = "还没有 Todo";
+"todo.search.no_todos.description" = "新建或导入 Todo 后即可在这里搜索。";
+"todo.search.status.active" = "进行中";
+"todo.search.status.pending" = "待确认";
+"todo.search.status.completed" = "已完成";
+"todo.search.status.archived" = "已归档";
+"todo.search.status.ignored" = "已忽略";
+"todo.search.result.hint" = "打开 Todo 详情";
 
 "matrix.section.board" = "四象限";
 "matrix.section.review" = "待确认";

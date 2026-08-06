@@ -37,6 +37,8 @@ struct AppRootView: View {
     @AppStorage("display.mode") private var displayModeRawValue = DisplayMode.matrix.rawValue
     @SceneStorage("detail.sidebar.isPresented") private var isDetailSidebarPresented = true
     @State private var isQuickAddPresented = false
+    @State private var isGlobalTodoSearchPresented = false
+    @State private var globalTodoSearchQuery = ""
     @State private var todoPendingDeletion: TodoRecord?
     @State private var isDeleteConfirmationPresented = false
     @State private var isSourceOpenFailurePresented = false
@@ -108,6 +110,16 @@ struct AppRootView: View {
             }
 
             ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    isGlobalTodoSearchPresented = true
+                } label: {
+                    Label(L10n.text("todo.search.action"), systemImage: "magnifyingglass")
+                }
+                .keyboardShortcut("f", modifiers: .command)
+                .help(L10n.text("todo.search.help"))
+                .accessibilityIdentifier("global-todo-search-button")
+                .disabled(isQuickAddPresented)
+
                 Toggle(isOn: detailSidebarBinding) {
                     Label(
                         L10n.text("detail.sidebar.title"),
@@ -161,6 +173,13 @@ struct AppRootView: View {
         .sheet(isPresented: $isQuickAddPresented) {
             QuickAddView()
                 .environmentObject(model)
+        }
+        .sheet(isPresented: $isGlobalTodoSearchPresented) {
+            GlobalTodoSearchView(query: $globalTodoSearchQuery) { todo in
+                model.selectedTodoID = todo.id
+                detailSidebarBinding.wrappedValue = true
+            }
+            .environmentObject(model)
         }
         .alert(
             L10n.text("detail.source_open_failed.title"),

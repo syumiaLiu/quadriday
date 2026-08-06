@@ -58,6 +58,24 @@
 "todo.restore" = "Restore Todo";
 "todo.complete" = "Mark Complete";
 "todo.context.show_details" = "Show Details";
+"todo.search.action" = "Search Todos…";
+"todo.search.help" = "Search all Todos (⌘F)";
+"todo.search.title" = "Global Search";
+"todo.search.placeholder" = "Search title, report text, or source";
+"todo.search.clear" = "Clear Search";
+"todo.search.results_count" = "%ld results";
+"todo.search.prompt.title" = "Search All Todos";
+"todo.search.prompt.description" = "Enter keywords to search titles, notes, classification reasons, report text, and sources.";
+"todo.search.no_results.title" = "No Todos Found";
+"todo.search.no_results.description" = "No Todos match “%@”. Try different keywords.";
+"todo.search.no_todos.title" = "No Todos Yet";
+"todo.search.no_todos.description" = "Create or import a Todo to start searching.";
+"todo.search.status.active" = "Active";
+"todo.search.status.pending" = "Needs Review";
+"todo.search.status.completed" = "Completed";
+"todo.search.status.archived" = "Archived";
+"todo.search.status.ignored" = "Ignored";
+"todo.search.result.hint" = "Open Todo details";
 
 "matrix.section.board" = "Matrix";
 "matrix.section.review" = "Needs Review";

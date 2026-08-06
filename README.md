@@ -26,6 +26,7 @@ Quadriday is a native macOS app that turns Todos extracted from daily reports in
 - Three icon-only layouts: Matrix, Focus, and Triage.
 - Versioned JSON Inbox for daily-report automation.
 - Human review for low-confidence classifications.
+- Global Todo keyword search across every state with `⌘F`.
 - Drag-and-drop quadrant overrides that survive later imports.
 - Double-click a Todo for details; right-click to review, reprioritize, complete, archive, open its source, or delete it with confirmation.
 - Duplicate-safe batch processing and source-level traceability.
